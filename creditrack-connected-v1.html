@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrediTrack Global</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1100px;margin:auto;padding:20px}
+header{background:#153e8a;color:#fff;border-radius:18px;padding:24px;margin-bottom:18px}
+h1{margin:0 0 5px;font-size:26px}.muted{color:#64748b;font-size:13px}.white-muted{color:#dbe7ff}
+.panel,.stat{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:17px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat strong{display:block;font-size:23px;margin-top:7px}
+input,select,textarea,button{font:inherit;width:100%;padding:11px 12px;border-radius:9px;border:1px solid #cbd5e1;margin:5px 0;background:#fff}
+button{background:#153e8a;color:#fff;border:0;font-weight:650;cursor:pointer}
+button.secondary{background:#e8eef8;color:#153e8a}
+button.danger{background:#9f2935}
+.row{display:flex;gap:9px;align-items:center}.row>*{flex:1}
+.hidden{display:none!important}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{width:auto;padding:9px 14px}
+table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e5eaf1;font-size:13px}
+.table-wrap{overflow:auto}.notice{font-size:12px;color:#64748b;line-height:1.5}
+.status{padding:8px 11px;border-radius:8px;background:#eef4ff;color:#153e8a;font-size:13px;margin:8px 0}
+.error{background:#fff0f0;color:#9f2935}.success{background:#edfaf2;color:#17663a}
+@media(max-width:600px){.wrap{padding:12px}header{padding:19px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="white-muted">CUSTOMER CREDIT MANAGEMENT</div><h1>CrediTrack Global</h1><div class="white-muted">Simple credit and repayment tracking for your business</div></header>
+
+<section id="authPanel" class="panel">
+<h2>Welcome</h2><p class="muted">Sign in or create your account to open your workspace.</p>
+<div class="grid"><input id="email" type="email" autocomplete="email" placeholder="Email address"><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div>
+<div class="row"><button id="signup">Create account</button><button id="login" class="secondary">Sign in</button></div>
+<div id="authMsg" class="status">Use an email address you can access. Supabase may ask you to confirm it.</div>
+</section>
+
+<section id="appPanel" class="hidden">
+<div class="panel">
+<div class="row"><div><h2 id="businessTitle">Your workspace</h2><div class="muted" id="userLabel"></div></div><button id="logout" class="secondary" style="max-width:130px">Sign out</button></div>
+<div id="businessSetup" class="hidden">
+<h3>Create your business workspace</h3>
+<div class="grid"><input id="businessName" placeholder="Business name"><input id="country" placeholder="Country (e.g. Zimbabwe)"></div>
+<select id="defaultCurrency"><option>USD</option><option>ZWG</option><option>AUD</option><option>GBP</option><option>EUR</option><option>ZAR</option><option>CNY</option></select>
+<button id="createBusiness">Create workspace</button>
+</div>
+</div>
+<div id="workspace" class="hidden">
+<div class="stats">
+<div class="stat"><span class="muted">Customers</span><strong id="customerCount">0</strong></div>
+<div class="stat"><span class="muted">Transactions</span><strong id="transactionCount">0</strong></div>
+<div class="stat"><span class="muted">Outstanding by currency</span><strong id="currencyCount">0</strong></div>
+</div>
+<div class="tabs">
+<button data-tab="customers">Customers</button><button data-tab="transactions" class="secondary">Transactions</button><button data-tab="balances" class="secondary">Balances</button>
+</div>
+<section id="tab-customers" class="panel">
+<h3>Add a customer</h3>
+<div class="grid"><input id="newCustomerName" placeholder="Customer full name"><input id="newCustomerPhone" placeholder="Phone number (optional)"></div>
+<textarea id="newCustomerNotes" rows="2" placeholder="Notes (optional)"></textarea>
+<button id="addCustomer">Save customer</button>
+<h3>Customer list</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Added</th></tr></thead><tbody id="customerRows"></tbody></table></div>
+</section>
+<section id="tab-transactions" class="panel hidden">
+<h3>Record credit or repayment</h3>
+<div class="grid"><select id="txCustomer"></select><select id="txType"><option value="credit">New credit / debt</option><option value="payment">Repayment</option></select><input id="txAmount" type="number" min="0.01" step="0.01" placeholder="Amount"></div>
+<div class="grid"><select id="txCurrency"><option>USD</option><option>ZWG</option><option>AUD</option><option>GBP</option><option>EUR</option><option>ZAR</option><option>CNY</option></select><input id="txDescription" placeholder="Description (optional)"></div>
+<button id="saveTransaction">Save transaction</button>
+<p class="notice">Currencies are kept separate. A payment only reduces debt in the same currency.</p>
+<h3>Transaction history</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Amount</th><th>Currency</th><th>Description</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
+</section>
+<section id="tab-balances" class="panel hidden">
+<h3>Outstanding balances</h3><div class="table-wrap"><table><thead><tr><th>Customer</th><th>Currency</th><th>Outstanding</th></tr></thead><tbody id="balanceRows"></tbody></table></div>
+<button id="exportCsv" class="secondary">Export transactions CSV</button>
+</section>
+</div>
+</section>
+<div id="globalMsg" class="status">Connecting to CrediTrack…</div>
+<p class="notice">Early connected version. Keep customer information private. This first version supports the business-owner policies in the database you created; team access, verified Payhip billing, audit logs and production security review are not included yet.</p>
+</div>
+<script>
+(() => {
+const SUPABASE_URL = "https://imkdxhbrjaihlyrfdgjn.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01AuYkSE9kXv6aymtJzuRQ_g7WfJxB7";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let currentUser=null, business=null, customers=[], transactions=[];
+const $=id=>document.getElementById(id);
+const msg=(id,text,error=false)=>{$(id).textContent=text;$(id).className="status "+(error?"error":"success")};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=(n,c)=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c}).format(Number(n))}catch{return `${c} ${Number(n).toFixed(2)}`}};
+function showAuth(){ $("authPanel").classList.remove("hidden");$("appPanel").classList.add("hidden"); }
+function showApp(){ $("authPanel").classList.add("hidden");$("appPanel").classList.remove("hidden");$("userLabel").textContent=currentUser.email||""; }
+async function signUp(){const email=$("email").value.trim(),password=$("password").value;if(!email||password.length<8)return msg("authMsg","Enter an email and a password of at least 8 characters.",true);const {error}=await client.auth.signUp({email,password});if(error)return msg("authMsg",error.message,true);msg("authMsg","Account created. Check your email if confirmation is enabled, then sign in.");}
+async function signIn(){const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)return msg("authMsg",error.message,true);currentUser=data.user;await loadWorkspace();}
+async function loadWorkspace(){
+showApp();$("businessSetup").classList.add("hidden");$("workspace").classList.add("hidden");
+const {data,error}=await client.from("businesses").select("*").order("created_at",{ascending:true}).limit(1);
+if(error){msg("globalMsg",error.message,true);return;}
+business=data?.[0]||null;
+if(!business){$("businessSetup").classList.remove("hidden");$("businessTitle").textContent="Set up your business";msg("globalMsg","Create your first business workspace.");return;}
+$("businessTitle").textContent=business.business_name;
+$("businessSetup").classList.add("hidden");$("workspace").classList.remove("hidden");
+await refresh();
+}
+async function createBusiness(){
+const name=$("businessName").value.trim();if(!name)return msg("globalMsg","Enter your business name.",true);
+const {data,error}=await client.from("businesses").insert({owner_id:currentUser.id,business_name:name,country:$("country").value.trim(),default_currency:$("defaultCurrency").value}).select().single();
+if(error){msg("globalMsg",error.message,true);return;}business=data;await loadWorkspace();
+}
+async function refresh(){
+const [c,t]=await Promise.all([
+client.from("customers").select("*").eq("business_id",business.id).order("created_at",{ascending:false}),
+client.from("transactions").select("*").eq("business_id",business.id).order("created_at",{ascending:false})
+]);
+if(c.error||t.error){msg("globalMsg",c.error?.message||t.error?.message,true);return;}
+customers=c.data||[];transactions=t.data||[];
+$("customerCount").textContent=customers.length;$("transactionCount").textContent=transactions.length;
+const totals={};for(const tx of transactions){totals[tx.currency]=(totals[tx.currency]||0)+(tx.transaction_type==="credit"?Number(tx.amount):-Number(tx.amount));}
+$("currencyCount").textContent=Object.keys(totals).length;
+$("customerRows").innerHTML=customers.map(x=>`<tr><td>${esc(x.full_name)}</td><td>${esc(x.phone||"—")}</td><td>${new Date(x.created_at).toLocaleDateString()}</td></tr>`).join("")||'<tr><td colspan="3">No customers yet.</td></tr>';
+$("txCustomer").innerHTML='<option value="">Select customer</option>'+customers.map(x=>`<option value="${x.id}">${esc(x.full_name)}</option>`).join("");
+$("transactionRows").innerHTML=transactions.map(x=>`<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${esc(customers.find(c=>c.id===x.customer_id)?.full_name||"")}</td><td>${esc(x.transaction_type)}</td><td>${fmt(x.amount,x.currency)}</td><td>${esc(x.currency)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="6">No transactions yet.</td></tr>';
+const rows=[];for(const cust of customers){const cs=[...new Set(transactions.filter(t=>t.customer_id===cust.id).map(t=>t.currency))];if(!cs.length)continue;for(const cur of cs){const total=transactions.filter(t=>t.customer_id===cust.id&&t.currency===cur).reduce((s,t)=>s+(t.transaction_type==="credit"?Number(t.amount):-Number(t.amount)),0);rows.push(`<tr><td>${esc(cust.full_name)}</td><td>${cur}</td><td>${fmt(total,cur)}</td></tr>`);}}
+$("balanceRows").innerHTML=rows.join("")||'<tr><td colspan="3">No outstanding balances yet.</td></tr>';
+msg("globalMsg","Your workspace is connected.");
+}
+async function addCustomer(){const name=$("newCustomerName").value.trim();if(!name)return msg("globalMsg","Enter a customer name.",true);const {error}=await client.from("customers").insert({business_id:business.id,full_name:name,phone:$("newCustomerPhone").value.trim()||null,notes:$("newCustomerNotes").value.trim()||null});if(error)return msg("globalMsg",error.message,true);$("newCustomerName").value="";$("newCustomerPhone").value="";$("newCustomerNotes").value="";await refresh();}
+async function saveTransaction(){
+const customerId=$("txCustomer").value,amount=Number($("txAmount").value),type=$("txType").value,currency=$("txCurrency").value;
+if(!customerId||!Number.isFinite(amount)||amount<=0)return msg("globalMsg","Choose a customer and enter a valid amount.",true);
+if(type==="payment"){const balance=transactions.filter(t=>t.customer_id===customerId&&t.currency===currency).reduce((s,t)=>s+(t.transaction_type==="credit"?Number(t.amount):-Number(t.amount)),0);if(amount>balance)return msg("globalMsg","That repayment is greater than this customer's outstanding balance in this currency.",true);}
+const {error}=await client.from("transactions").insert({business_id:business.id,customer_id:customerId,transaction_type:type,amount,currency,description:$("txDescription").value.trim()||null});
+if(error)return msg("globalMsg",error.message,true);$("txAmount").value="";$("txDescription").value="";await refresh();
+}
+function exportCsv(){const lines=[["Date","Customer","Type","Amount","Currency","Description"],...transactions.map(t=>[t.created_at,customers.find(c=>c.id===t.customer_id)?.full_name||"",t.transaction_type,t.amount,t.currency,t.description||""])];const csv=lines.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");const a=document.createElement("a"),url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.href=url;a.download="creditrack-transactions.csv";a.click();URL.revokeObjectURL(url);}
+$("signup").onclick=signUp;$("login").onclick=signIn;$("createBusiness").onclick=createBusiness;$("addCustomer").onclick=addCustomer;$("saveTransaction").onclick=saveTransaction;$("exportCsv").onclick=exportCsv;
+$("logout").onclick=async()=>{await client.auth.signOut();currentUser=null;business=null;showAuth();msg("globalMsg","Signed out.");};
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll('[id^="tab-"]').forEach(s=>s.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");document.querySelectorAll("[data-tab]").forEach(x=>x.className="secondary");b.className="";});
+client.auth.getSession().then(({data})=>{if(data.session){currentUser=data.session.user;loadWorkspace();}else showAuth();});
+client.auth.onAuthStateChange((_event,session)=>{if(session&&!currentUser){currentUser=session.user;loadWorkspace();}else if(!session&&currentUser){currentUser=null;showAuth();}});
+})();
+</script>
+</body>
+</html>
