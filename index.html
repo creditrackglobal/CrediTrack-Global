@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153e8a">
+  <title>CrediTrack Global</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{--blue:#153e8a;--blue2:#2456ad;--ink:#172033;--muted:#667085;--line:#e5eaf2;--bg:#f5f7fb;--white:#fff;--green:#087443;--red:#b42318}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    button,input,select,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:11px 15px;background:var(--blue);color:white;font-weight:650}
+    button.secondary{background:#edf2fb;color:var(--blue)}button.danger{background:#fff0ef;color:var(--red)}
+    input,select,textarea{width:100%;border:1px solid #d5dce8;border-radius:10px;padding:11px 12px;background:white;color:var(--ink);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--blue2);box-shadow:0 0 0 3px #2456ad18}
+    label{display:block;font-size:13px;font-weight:650;margin:12px 0 6px}
+    .wrap{max-width:1100px;margin:auto;padding:22px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:850;font-size:20px;letter-spacing:-.5px}.mark{width:38px;height:38px;border-radius:12px;background:var(--blue);color:white;display:grid;place-items:center;font-weight:900}
+    .muted{color:var(--muted)}.small{font-size:12px}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 4px 18px #17203308}
+    .auth{max-width:440px;margin:7vh auto}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}.span-12{grid-column:span 12}.span-8{grid-column:span 8}.span-6{grid-column:span 6}.span-4{grid-column:span 4}
+    h1{font-size:27px;line-height:1.15;margin:0 0 8px}h2{font-size:18px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px}
+    .tabs button{background:#e9eef8;color:#33415c}.tabs button.active{background:var(--blue);color:white}
+    .stat{padding:16px}.stat .value{font-size:23px;font-weight:800;margin-top:4px}.stat .label{font-size:12px;color:var(--muted)}
+    .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:600px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}
+    .notice{padding:12px 14px;border-radius:10px;background:#eff5ff;color:#234579;margin:12px 0;font-size:13px}.error{background:#fff1f0;color:#9c241b}.success{background:#ecfdf3;color:#067647}
+    .hidden{display:none!important}.right{text-align:right}.currency-pills{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:999px;padding:8px 12px;background:#fafbfe;font-size:13px}
+    @media(max-width:720px){.wrap{padding:14px}.span-8,.span-6,.span-4{grid-column:span 12}.top{align-items:flex-start}.panel{padding:16px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand"><div class="mark">C</div><div>CrediTrack <span style="color:var(--blue)">Global</span><div class="small muted" style="font-weight:500;letter-spacing:0">Know what is owed. Track what is paid.</div></div></div>
+      <div id="headerActions" class="row hidden"><span id="userEmail" class="small muted"></span><button class="secondary" id="signOutBtn">Sign out</button></div>
+    </header>
+
+    <section id="authView" class="panel auth">
+      <h1>Welcome to CrediTrack</h1><p class="muted">Sign in or create an account to manage your business credit records.</p>
+      <div id="authNotice" class="notice hidden"></div>
+      <label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="At least 8 characters">
+      <div class="row" style="margin-top:18px"><button id="signInBtn">Sign in</button><button id="signUpBtn" class="secondary">Create account</button></div>
+      <p class="small muted" style="margin-top:18px">Your business records are stored in your connected database. Use a strong password and do not share your login.</p>
+    </section>
+
+    <section id="setupView" class="panel auth hidden">
+      <h1>Set up your business</h1><p class="muted">Tell us a little about the business you want to manage.</p>
+      <div id="setupNotice" class="notice hidden"></div>
+      <label for="businessName">Business name</label><input id="businessName" placeholder="e.g. Mavambo Traders">
+      <label for="country">Country</label><input id="country" placeholder="e.g. Zimbabwe">
+      <label for="defaultCurrency">Default currency</label>
+      <select id="defaultCurrency"><option>USD</option><option>ZWG</option><option>ZAR</option><option>AUD</option><option>GBP</option><option>EUR</option><option>CNY</option><option>Other</option></select>
+      <button id="createBusinessBtn" style="margin-top:18px">Create workspace</button>
+    </section>
+
+    <main id="appView" class="hidden">
+      <div class="row between" style="margin-bottom:16px"><div><h1 id="businessTitle">Business workspace</h1><div class="muted small" id="businessMeta"></div></div><span class="pill">MVP workspace</span></div>
+      <div class="grid" style="margin-bottom:18px">
+        <div class="panel stat span-4"><div class="label">Customers</div><div class="value" id="customerCount">0</div></div>
+        <div class="panel stat span-4"><div class="label">Currencies tracked</div><div class="value" id="currencyCount">0</div></div>
+        <div class="panel stat span-4"><div class="label">Transactions</div><div class="value" id="transactionCount">0</div></div>
+      </div>
+      <nav class="tabs">
+        <button class="active" data-tab="overview">Overview</button><button data-tab="customers">Customers</button><button data-tab="record">Record transaction</button><button data-tab="history">History & export</button>
+      </nav>
+      <section id="tab-overview" class="tabContent">
+        <div class="grid">
+          <div class="panel span-8"><h2>Outstanding balances</h2><div id="balances" class="currency-pills"><span class="muted small">No transactions yet.</span></div></div>
+          <div class="panel span-4"><h2>Quick note</h2><p class="muted small">Record each credit as a credit transaction and each repayment as a payment. Currencies are kept separate and are never automatically converted.</p></div>
+          <div class="panel span-12"><h2>Recent activity</h2><div id="recentActivity" class="muted small">No activity yet.</div></div>
+        </div>
+      </section>
+      <section id="tab-customers" class="tabContent hidden">
+        <div class="grid">
+          <div class="panel span-4"><h2>Add customer</h2><label for="customerName">Full name</label><input id="customerName" placeholder="Customer name"><label for="customerPhone">Phone (optional)</label><input id="customerPhone" placeholder="Phone number"><label for="customerNotes">Notes (optional)</label><textarea id="customerNotes" rows="3" placeholder="Optional notes"></textarea><button id="addCustomerBtn" style="margin-top:14px">Add customer</button><div id="customerNotice" class="notice hidden"></div></div>
+          <div class="panel span-8"><h2>Customer list</h2><div class="table-wrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Added</th></tr></thead><tbody id="customerRows"></tbody></table></div></div>
+        </div>
+      </section>
+      <section id="tab-record" class="tabContent hidden">
+        <div class="panel" style="max-width:650px"><h2>Record a credit or repayment</h2>
+          <label for="txCustomer">Customer</label><select id="txCustomer"><option value="">Choose a customer</option></select>
+          <label for="txType">Transaction type</label><select id="txType"><option value="credit">Credit given (customer owes you)</option><option value="payment">Repayment received</option></select>
+          <label for="txAmount">Amount</label><input id="txAmount" type="number" min="0.01" step="0.01" placeholder="0.00">
+          <label for="txCurrency">Currency</label><select id="txCurrency"><option>USD</option><option>ZWG</option><option>ZAR</option><option>AUD</option><option>GBP</option><option>EUR</option><option>CNY</option><option>Other</option></select>
+          <label for="txDescription">Description (optional)</label><input id="txDescription" placeholder="e.g. groceries, invoice 104">
+          <button id="saveTransactionBtn" style="margin-top:16px">Save transaction</button><div id="txNotice" class="notice hidden"></div>
+        </div>
+      </section>
+      <section id="tab-history" class="tabContent hidden">
+        <div class="panel"><div class="row between"><div><h2>Transaction history</h2><p class="small muted">Export the currently loaded records as a CSV file.</p></div><button id="exportBtn" class="secondary">Export CSV</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Date</th><th>Customer</th><th>Type</th><th>Amount</th><th>Currency</th><th>Description</th></tr></thead><tbody id="transactionRows"></tbody></table></div>
+        </div>
+      </section>
+      <div id="globalNotice" class="notice hidden" style="margin-top:16px"></div>
+      <p class="small muted" style="margin-top:20px">CrediTrack Global MVP · Keep separate backups of important business records. This early version has not yet had a full security or accounting review.</p>
+    </main>
+  </div>
+<script>
+(() => {
+  const SUPABASE_URL = "https://imkdxhbrjaihlyrfdgjn.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_01AuYkSE9kXv6aymtJzuRQ_g7WfJxB7";
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  let currentUser = null, business = null, customers = [], transactions = [];
+  const $ = id => document.getElementById(id);
+  const show = (id, yes=true) => $(id).classList.toggle("hidden", !yes);
+  const notice = (id, msg, type="") => { const el=$(id); el.textContent=msg; el.className="notice"+(type?" "+type:""); show(id,true); };
+  const money = (n, c) => `${Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} ${c}`;
+  const safe = v => String(v ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  function setTab(name){
+    document.querySelectorAll(".tabContent").forEach(el=>el.classList.add("hidden"));
+    $("tab-"+name).classList.remove("hidden");
+    document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+  }
+  document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
+  async function refresh(){
+    if(!currentUser) return;
+    const {data: businesses, error: be}=await client.from("businesses").select("*").order("created_at",{ascending:true}).limit(1);
+    if(be){notice("globalNotice","Could not load your business: "+be.message,"error");return;}
+    business=businesses?.[0]||null;
+    if(!business){show("authView",false);show("appView",false);show("setupView",true);return;}
+    show("authView",false);show("setupView",false);show("appView",true);
+    $("businessTitle").textContent=business.business_name;
+    $("businessMeta").textContent=[business.country,business.default_currency].filter(Boolean).join(" · ");
+    const [cr,tr]=await Promise.all([
+      client.from("customers").select("*").eq("business_id",business.id).order("created_at",{ascending:false}),
+      client.from("transactions").select("*").eq("business_id",business.id).order("created_at",{ascending:false})
+    ]);
+    if(cr.error||tr.error){notice("globalNotice","Could not load records: "+(cr.error||tr.error).message,"error");return;}
+    customers=cr.data||[]; transactions=tr.data||[];
+    render();
+  }
+  function render(){
+    $("customerCount").textContent=customers.length;
+    $("transactionCount").textContent=transactions.length;
+    const currencies=[...new Set(transactions.map(t=>t.currency))];
+    $("currencyCount").textContent=currencies.length;
+    $("customerRows").innerHTML=customers.map(c=>`<tr><td>${safe(c.full_name)}</td><td>${safe(c.phone||"—")}</td><td>${new Date(c.created_at).toLocaleDateString()}</td></tr>`).join("")||'<tr><td colspan="3" class="muted">No customers added yet.</td></tr>';
+    $("txCustomer").innerHTML='<option value="">Choose a customer</option>'+customers.map(c=>`<option value="${c.id}">${safe(c.full_name)}</option>`).join("");
+    const sums={}; transactions.forEach(t=>{sums[t.currency]=(sums[t.currency]||0)+(t.transaction_type==="credit"?Number(t.amount):-Number(t.amount));});
+    $("balances").innerHTML=Object.keys(sums).length?Object.entries(sums).map(([c,v])=>`<span class="pill"><strong>${safe(c)}</strong> &nbsp;${money(v,c)}</span>`).join(""):'<span class="muted small">No transactions yet.</span>';
+    $("recentActivity").innerHTML=transactions.slice(0,5).map(t=>{const c=customers.find(x=>x.id===t.customer_id);return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">${safe(c?.full_name||"Customer")} · ${safe(t.transaction_type)} · <strong>${money(t.amount,t.currency)}</strong> · ${new Date(t.created_at).toLocaleDateString()}</div>`}).join("")||"No activity yet.";
+    $("transactionRows").innerHTML=transactions.map(t=>{const c=customers.find(x=>x.id===t.customer_id);return `<tr><td>${new Date(t.created_at).toLocaleString()}</td><td>${safe(c?.full_name||"Customer")}</td><td>${safe(t.transaction_type)}</td><td>${money(t.amount,t.currency)}</td><td>${safe(t.currency)}</td><td>${safe(t.description||"—")}</td></tr>`}).join("")||'<tr><td colspan="6" class="muted">No transactions yet.</td></tr>';
+  }
+  $("signInBtn").addEventListener("click",async()=>{
+    const email=$("email").value.trim(),password=$("password").value;
+    if(!email||!password){notice("authNotice","Enter your email and password.","error");return;}
+    const {error}=await client.auth.signInWithPassword({email,password});
+    if(error) notice("authNotice",error.message,"error");
+  });
+  $("signUpBtn").addEventListener("click",async()=>{
+    const email=$("email").value.trim(),password=$("password").value;
+    if(!email||password.length<8){notice("authNotice","Enter a valid email and a password of at least 8 characters.","error");return;}
+    const {data,error}=await client.auth.signUp({email,password});
+    if(error){notice("authNotice",error.message,"error");return;}
+    if(!data.session) notice("authNotice","Account created. Check your email for a confirmation link, then return here to sign in.","success");
+    else notice("authNotice","Account created. Loading your workspace…","success");
+  });
+  $("signOutBtn").addEventListener("click",async()=>{await client.auth.signOut();});
+  $("createBusinessBtn").addEventListener("click",async()=>{
+    const business_name=$("businessName").value.trim(),country=$("country").value.trim(),default_currency=$("defaultCurrency").value;
+    if(!business_name||!country){notice("setupNotice","Enter your business name and country.","error");return;}
+    const {error}=await client.from("businesses").insert({owner_id:currentUser.id,business_name,country,default_currency});
+    if(error){notice("setupNotice",error.message,"error");return;} await refresh();
+  });
+  $("addCustomerBtn").addEventListener("click",async()=>{
+    const full_name=$("customerName").value.trim();
+    if(!full_name){notice("customerNotice","Enter the customer's name.","error");return;}
+    const {error}=await client.from("customers").insert({business_id:business.id,full_name,phone:$("customerPhone").value.trim()||null,notes:$("customerNotes").value.trim()||null});
+    if(error){notice("customerNotice",error.message,"error");return;}
+    $("customerName").value="";$("customerPhone").value="";$("customerNotes").value="";
+    notice("customerNotice","Customer added.","success");await refresh();
+  });
+  $("saveTransactionBtn").addEventListener("click",async()=>{
+    const customer_id=$("txCustomer").value,transaction_type=$("txType").value,amount=Number($("txAmount").value),currency=$("txCurrency").value;
+    if(!customer_id||!Number.isFinite(amount)||amount<=0){notice("txNotice","Choose a customer and enter an amount greater than zero.","error");return;}
+    if(transaction_type==="payment"){
+      const prior=transactions.filter(t=>t.customer_id===customer_id&&t.currency===currency).reduce((s,t)=>s+(t.transaction_type==="credit"?Number(t.amount):-Number(t.amount)),0);
+      if(amount>prior){notice("txNotice",`This repayment is greater than the recorded outstanding balance (${money(Math.max(prior,0),currency)}).`,"error");return;}
+    }
+    const {error}=await client.from("transactions").insert({business_id:business.id,customer_id,transaction_type,amount,currency,description:$("txDescription").value.trim()||null});
+    if(error){notice("txNotice",error.message,"error");return;}
+    $("txAmount").value="";$("txDescription").value="";notice("txNotice","Transaction saved.","success");await refresh();
+  });
+  $("exportBtn").addEventListener("click",()=>{
+    const rows=[["Date","Customer","Type","Amount","Currency","Description"],...transactions.map(t=>[t.created_at,customers.find(c=>c.id===t.customer_id)?.full_name||"",t.transaction_type,t.amount,t.currency,t.description||""])];
+    const csv=rows.map(row=>row.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\r\n");
+    const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download="creditrack-transactions.csv";a.click();URL.revokeObjectURL(url);
+  });
+  client.auth.onAuthStateChange((_event,session)=>{
+    currentUser=session?.user||null;
+    show("headerActions",!!currentUser);show("authView",!currentUser);show("setupView",false);show("appView",false);
+    $("userEmail").textContent=currentUser?.email||"";
+    if(currentUser) setTimeout(refresh,0);
+  });
+  client.auth.getSession().then(({data})=>{
+    currentUser=data.session?.user||null;
+    show("headerActions",!!currentUser);show("authView",!currentUser);$("userEmail").textContent=currentUser?.email||"";
+    if(currentUser) refresh();
+  });
+})();
+</script>
+</body>
+</html>
